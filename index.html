@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>trademarkonlinebd</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body{
+      font-family:Arial;
+      background:#0d1117;
+      color:white;
+      max-width:600px;
+      margin:auto;
+      padding:15px;
+    }
+    input,textarea{
+      width:100%;
+      padding:8px;
+      margin-top:6px;
+      border-radius:8px;
+      border:none;
+    }
+    button{
+      padding:7px 12px;
+      margin-top:6px;
+      background:#00ffcc;
+      border:none;
+      border-radius:6px;
+      cursor:pointer;
+    }
+    .post{
+      background:#161b22;
+      padding:10px;
+      border-radius:10px;
+      margin-top:14px;
+    }
+    .comment{
+      font-size:13px;
+      margin-left:10px;
+      color:#ccc;
+    }
+    img{
+      max-width:100%;
+      border-radius:10px;
+      margin-top:8px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>🔥 trademarkonlinebd 🔥</h2>
+
+<!-- Login -->
+<div id="loginBox">
+  <input id="u" placeholder="Admin Username">
+  <input id="p" type="password" placeholder="Password">
+  <button onclick="login()">Admin Login</button>
+</div>
+
+<!-- Admin Post Box -->
+<div id="postBox" style="display:none">
+  <textarea id="postText" placeholder="Write a post..."></textarea>
+  <input type="file" id="imgInput">
+  <button onclick="addPost()">Post</button>
+  <hr>
+</div>
+
+<div id="posts"></div>
+
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, deleteDoc, doc,
+  onSnapshot, query, orderBy, updateDoc
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+
+/* ===== Firebase Config ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDHEb8MTwTbT3R-IbasRdd7pNcRKdI6MhM",
+  authDomain: "ariyan007-ed6e5.firebaseapp.com",
+  projectId: "ariyan007-ed6e5"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+
+/* ===== Admin Login ===== */
+const ADMIN_USER="RAIHAN";
+const ADMIN_PASS="NIROB";
+
+let isAdmin=false;
+
+window.login=()=>{
+  if(u.value===ADMIN_USER && p.value===ADMIN_PASS){
+    isAdmin=true;
+    postBox.style.display="block";
+    loginBox.style.display="none";
+    alert("Admin Mode ON");
+  }
+};
+
+
+/* ===== Add Post (Admin Only) ===== */
+window.addPost=async()=>{
+
+  const text=postText.value;
+  const file=imgInput.files[0];
+
+  let img="";
+  if(file){
+    img=await toBase64(file);
+  }
+
+  await addDoc(collection(db,"posts"),{
+    text,
+    img,
+    likes:0,
+    time:Date.now()
+  });
+
+  postText.value="";
+  imgInput.value="";
+};
+
+function toBase64(file){
+  return new Promise(res=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result);
+    r.readAsDataURL(file);
+  });
+}
+
+
+/* ===== Show Posts ===== */
+const postsDiv=document.getElementById("posts");
+
+const q=query(collection(db,"posts"),orderBy("time","desc"));
+
+onSnapshot(q,(snap)=>{
+  postsDiv.innerHTML="";
+
+  snap.forEach(d=>{
+    const data=d.data();
+
+    const div=document.createElement("div");
+    div.className="post";
+
+    div.innerHTML=`
+      <div>${data.text}</div>
+      ${data.img?`<img src="${data.img}">`:""}
+      <div>❤️ ${data.likes}</div>
+
+      <button onclick="likePost('${d.id}',${data.likes})">Like</button>
+      ${isAdmin?`<button onclick="deletePost('${d.id}')">Delete</button>`:""}
+
+      <input placeholder="Comment..." onkeydown="if(event.key==='Enter') addComment('${d.id}',this)">
+      <div id="c-${d.id}"></div>
+    `;
+
+    postsDiv.appendChild(div);
+
+    loadComments(d.id);
+  });
+});
+
+
+/* ===== Like ===== */
+window.likePost=async(id,likes)=>{
+  await updateDoc(doc(db,"posts",id),{likes:likes+1});
+};
+
+
+/* ===== Delete (Admin Only) ===== */
+window.deletePost=async(id)=>{
+  await deleteDoc(doc(db,"posts",id));
+};
+
+
+/* ===== Comment ===== */
+window.addComment=async(postId,input)=>{
+  if(!input.value) return;
+
+  await addDoc(collection(db,"posts",postId,"comments"),{
+    text:input.value
+  });
+
+  input.value="";
+};
+
+function loadComments(id){
+  const ref=collection(db,"posts",id,"comments");
+
+  onSnapshot(ref,(snap)=>{
+    const div=document.getElementById("c-"+id);
+    div.innerHTML="";
+    snap.forEach(d=>{
+      div.innerHTML+=`<div class="comment">💬 ${d.data().text}</div>`;
+    });
+  });
+}
+
+</script>
+
+</body>
+</html>
